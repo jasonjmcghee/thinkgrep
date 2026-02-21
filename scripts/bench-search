@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+TG_BIN="${TG_BIN:-./target/release/tg}"
+MODEL_DIR="${TG_MODEL_DIR:-$HOME/.thinkgrep/models/all-MiniLM-L6-v2}"
+BENCH_ROOT="${BENCH_ROOT:-/tmp/thinkgrep-bench}"
+SIZES="${SIZES:-1000 10000 50000 100000}"
+RUNS="${RUNS:-10}"
+WARMUP="${WARMUP:-2}"
+
+if ! command -v hyperfine >/dev/null 2>&1; then
+  echo "hyperfine not found. Install with: brew install hyperfine" >&2
+  exit 1
+fi
+
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "python3 not found." >&2
+  exit 1
+fi
+
+if [[ ! -x "$TG_BIN" ]]; then
+  echo "tg binary not found at $TG_BIN. Build first with: cargo build --release" >&2
+  exit 1
+fi
+
+if [[ ! -f "$MODEL_DIR/onnx/model.onnx" || ! -f "$MODEL_DIR/tokenizer.json" ]]; then
+  echo "model files not found in $MODEL_DIR" >&2
+  echo "run ./setup.sh (or set TG_MODEL_DIR) before benchmarking" >&2
+  exit 1
+fi
+
+mkdir -p "$BENCH_ROOT"
+
+python3 - "$BENCH_ROOT" "$SIZES" <<'PY'
+import os, struct, sys
+from pathlib import Path
+
+bench_root = Path(sys.argv[1])
+sizes = [int(x) for x in sys.argv[2].split()]
+dim = 384
+
+for n in sizes:
+    db = bench_root / f"db-{n}.vg"
+    vectors = db / "vectors.bin"
+    index = db / "index.tsv"
+    lru = db / "lru.txt"
+    config = db / "config.json"
+    docs = db / "docs"
+
+    if vectors.exists() and index.exists() and lru.exists() and config.exists():
+        continue
+
+    docs.mkdir(parents=True, exist_ok=True)
+    config.write_text('{"max_items":null,"top_k":50}\n')
+
+    with vectors.open("wb") as vf, index.open("w") as idx, lru.open("w") as lruf:
+        for i in range(n):
+            vec = [((i * 1315423911 + j * 2654435761) & 0xFFFF) / 65535.0 for j in range(dim)]
+            norm = (sum(v * v for v in vec) ** 0.5) or 1.0
+            vec = [v / norm for v in vec]
+            vf.write(struct.pack("<%sf" % dim, *vec))
+            doc_id = f"{i:06d}"
+            idx.write(f"{doc_id}\t0\tsynthetic item {i}\t/tmp/file-{i//20}.txt\t0\t1000\n")
+        for i in range(n - 1, -1, -1):
+            lruf.write(f"{i:06d}\n")
+PY
+
+EMPTY_DB="$BENCH_ROOT/empty.vg"
+mkdir -p "$EMPTY_DB/docs"
+printf '{"max_items":null,"top_k":50}\n' > "$EMPTY_DB/config.json"
+: > "$EMPTY_DB/lru.txt"
+rm -f "$EMPTY_DB/vectors.bin" "$EMPTY_DB/index.tsv"
+
+export TG_MODEL_DIR="$MODEL_DIR"
+
+echo "## Baseline (embedding + startup only)"
+hyperfine --warmup "$WARMUP" --runs "$RUNS" \
+  "$TG_BIN search 'benchmark query' --db '$EMPTY_DB' --top 50"
+
+echo
+echo "## End-to-end search by corpus size"
+cmds=()
+for n in $SIZES; do
+  cmds+=("$TG_BIN search 'benchmark query' --db '$BENCH_ROOT/db-$n.vg' --top 50")
+done
+hyperfine --warmup "$WARMUP" --runs "$RUNS" "${cmds[@]}"
+
+echo
+echo "## Top-K sensitivity (largest corpus)"
+largest="$(echo "$SIZES" | awk '{print $NF}')"
+hyperfine --warmup "$WARMUP" --runs "$RUNS" \
+  "$TG_BIN search 'benchmark query' --db '$BENCH_ROOT/db-$largest.vg' --top 5" \
+  "$TG_BIN search 'benchmark query' --db '$BENCH_ROOT/db-$largest.vg' --top 200"

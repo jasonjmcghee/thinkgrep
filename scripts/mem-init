@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+TG_BIN="${TG_BIN:-tg}"
+MEMORY_HOME="${MEMORY_HOME:-$HOME/.memory}"
+SHORT_DB="$MEMORY_HOME/short-term.vg"
+LONG_DB="$MEMORY_HOME/long-term.vg"
+WORKING="$MEMORY_HOME/working.md"
+
+mkdir -p "$MEMORY_HOME"
+
+"$TG_BIN" init --db "$SHORT_DB" --max 500 --top 50
+"$TG_BIN" init --db "$LONG_DB" --top 50
+
+cat > "$WORKING" <<'WORKING'
+<!-- WORKING MEMORY
+- Max 100 lines, 120 chars per line
+- Delete aggressively - this is RAM, not storage
+- Format: plain text, no structure required
+- Review and prune after each session
+-->
+WORKING
+
+echo "initialized memory tiers under $MEMORY_HOME"

@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+TG_BIN="${TG_BIN:-tg}"
+MEMORY_HOME="${MEMORY_HOME:-$HOME/.memory}"
+WORKING="$MEMORY_HOME/working.md"
+SHORT_DB="$MEMORY_HOME/short-term.vg"
+LONG_DB="$MEMORY_HOME/long-term.vg"
+
+WORKING_HEADER='<!-- WORKING MEMORY
+- Max 100 lines, 120 chars per line
+- Delete aggressively - this is RAM, not storage
+- Format: plain text, no structure required
+- Review and prune after each session
+-->
+'
+
+ensure_working() {
+  mkdir -p "$MEMORY_HOME"
+  if [[ ! -f "$WORKING" ]]; then
+    printf "%s\n" "$WORKING_HEADER" > "$WORKING"
+  fi
+}
+
+usage() {
+  cat <<USAGE
+mem recall <query>
+mem store <summary> [--content <text> | --file <path> | -]
+mem scratch <text>
+mem forget <id>
+mem working
+mem clear working
+USAGE
+}
+
+cmd="${1:-}"
+case "$cmd" in
+  recall)
+    shift || true
+    if [[ $# -lt 1 ]]; then
+      echo "usage: mem recall <query>" >&2
+      exit 2
+    fi
+    ensure_working
+    query="$*"
+
+    echo "-- working.md -----------------------------------------"
+    cat "$WORKING"
+    echo
+
+    echo "-- short-term -----------------------------------------"
+    "$TG_BIN" search "$query" --db "$SHORT_DB" || true
+    echo
+
+    echo "-- long-term ------------------------------------------"
+    "$TG_BIN" search "$query" --db "$LONG_DB" || true
+    ;;
+
+  store)
+    shift || true
+    if [[ $# -lt 1 ]]; then
+      echo "usage: mem store <summary> [--content <text> | --file <path> | -]" >&2
+      exit 2
+    fi
+    "$TG_BIN" insert "$@" --db "$SHORT_DB" --also "$LONG_DB"
+    ;;
+
+  scratch)
+    shift || true
+    if [[ $# -lt 1 ]]; then
+      echo "usage: mem scratch <text>" >&2
+      exit 2
+    fi
+    ensure_working
+    echo "$*" >> "$WORKING"
+    ;;
+
+  forget)
+    shift || true
+    if [[ $# -ne 1 ]]; then
+      echo "usage: mem forget <id>" >&2
+      exit 2
+    fi
+    "$TG_BIN" forget "$1" --db "$SHORT_DB"
+    ;;
+
+  working)
+    ensure_working
+    cat "$WORKING"
+    ;;
+
+  clear)
+    shift || true
+    if [[ "${1:-}" != "working" ]]; then
+      echo "usage: mem clear working" >&2
+      exit 2
+    fi
+    ensure_working
+    printf "%s\n" "$WORKING_HEADER" > "$WORKING"
+    ;;
+
+  ""|-h|--help|help)
+    usage
+    ;;
+
+  *)
+    echo "unknown command: $cmd" >&2
+    usage >&2
+    exit 2
+    ;;
+esac

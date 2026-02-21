@@ -1,0 +1,4 @@
+interface:
+  display_name: "Thinkgrep Memory"
+  short_description: "Local memory workflows with tg"
+  default_prompt: "Use $thinkgrep-memory to set up thinkgrep and run chunked, searchable memory workflows."
