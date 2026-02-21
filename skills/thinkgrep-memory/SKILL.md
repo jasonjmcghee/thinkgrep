@@ -9,19 +9,17 @@ description: Operate a three-tier local memory system with thinkgrep (`tg`) usin
 
 Use this skill to run memory workflows backed by the `tg` CLI and local files in `~/.memory`.
 
-Install `tg` from GitHub with Cargo, then run `scripts/bootstrap.sh` once per machine to fetch model files.
+Run `scripts/bootstrap.sh` once per machine. It ensures `tg` exists, installs helper commands (`mem`, `mem-init`), and fetches model files.
 
 Read `references/commands.md` for command examples.
 
 ## Quick Start
 
-1. Install `tg`:
-   `cargo install --git https://github.com/jasonjmcghee/thinkgrep.git`
-2. Run `scripts/bootstrap.sh`.
-3. Run `scripts/mem-init` (from the thinkgrep repo) to initialize `~/.memory` tiers.
-4. Store:
+1. Run `scripts/bootstrap.sh`.
+2. Run `mem-init` to initialize `~/.memory` tiers.
+3. Store:
    `mem store "summary" --file ./note.md`
-5. Recall:
+4. Recall:
    `mem recall "query"`
 
 ## Core Workflow

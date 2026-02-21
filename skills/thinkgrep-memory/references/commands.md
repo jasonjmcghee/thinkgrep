@@ -10,7 +10,16 @@ scripts/bootstrap.sh
 ## Initialize memory tiers
 
 ```bash
-scripts/mem-init
+mem-init
+```
+
+## mem wrapper
+
+```bash
+mem store "summary" --content "text"
+mem store "summary" --file ./note.md
+mem recall "query"
+mem forget 000042
 ```
 
 ## Insert and search

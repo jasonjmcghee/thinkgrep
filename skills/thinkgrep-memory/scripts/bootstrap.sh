@@ -7,6 +7,7 @@ MODEL_DIR="${THINKGREP_MODEL_DIR:-$HOME/.thinkgrep/models/all-MiniLM-L6-v2}"
 INSTALL_ROOT="${INSTALL_ROOT:-$HOME/.local}"
 INSTALL_DIR="${INSTALL_DIR:-$INSTALL_ROOT/bin}"
 TG_BIN="$INSTALL_DIR/tg"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Optional source install fallback (defaults to upstream repo)
 THINKGREP_GIT_URL="${THINKGREP_GIT_URL:-https://github.com/jasonjmcghee/thinkgrep.git}"
@@ -58,7 +59,22 @@ install_tg() {
   return 0
 }
 
+install_helpers() {
+  local helper
+  for helper in mem mem-init; do
+    local src="$SCRIPT_DIR/$helper"
+    local dst="$INSTALL_DIR/$helper"
+    if [[ ! -f "$src" ]]; then
+      echo "warning: helper script missing: $src" >&2
+      continue
+    fi
+    install -m 0755 "$src" "$dst"
+    echo "installed: $dst"
+  done
+}
+
 install_tg
+install_helpers
 download_if_missing "onnx/model.onnx"
 download_if_missing "tokenizer.json"
 
@@ -67,6 +83,7 @@ cat <<MSG
 bootstrap complete.
 
 Installed tg: $TG_BIN
+Installed helpers: $INSTALL_DIR/mem, $INSTALL_DIR/mem-init
 Model dir:    $MODEL_DIR
 
 If needed, add to PATH:
