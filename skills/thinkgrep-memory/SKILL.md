@@ -16,7 +16,7 @@ Read `references/commands.md` for command examples.
 ## Quick Start
 
 1. Install `tg`:
-   `cargo install --git https://github.com/jasonjmcghee/thinkgrep.git --bin tg`
+   `cargo install --git https://github.com/jasonjmcghee/thinkgrep.git`
 2. Run `scripts/bootstrap.sh`.
 3. Run `scripts/mem-init` (from the thinkgrep repo) to initialize `~/.memory` tiers.
 4. Store:

@@ -3,7 +3,7 @@
 ## Setup
 
 ```bash
-cargo install --git https://github.com/jasonjmcghee/thinkgrep.git --bin tg
+cargo install --git https://github.com/jasonjmcghee/thinkgrep.git
 scripts/bootstrap.sh
 ```
 

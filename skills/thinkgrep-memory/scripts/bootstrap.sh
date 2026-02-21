@@ -52,7 +52,6 @@ install_tg() {
   cargo install \
     --git "$THINKGREP_GIT_URL" \
     --branch "$THINKGREP_REF" \
-    --bin tg \
     --root "$INSTALL_ROOT" \
     --force
   echo "installed: $TG_BIN"
